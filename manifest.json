@@ -1,1 +1,16 @@
-{"name":"書類切出し","short_name":"DocCrop","start_url":"./","scope":"./","display":"standalone","background_color":"#ffffff","theme_color":"#176b53","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
+{
+  "name": "DoCrop",
+  "short_name": "DoCrop",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#176b53",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
