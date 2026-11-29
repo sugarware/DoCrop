@@ -10,12 +10,13 @@ const pasteDialog=$('pasteDialog'), pasteArea=$('pasteArea');
 function showPaste(reason){if(sourceMenu.open)sourceMenu.close();$('pasteReason').textContent=reason;pasteArea.textContent='';if(!pasteDialog.open)pasteDialog.showModal();pasteArea.focus();}
 $('pasteCancel').onclick=()=>pasteDialog.close();
 async function importClipboardImage(blob){if(sourceMenu.open)sourceMenu.close();if(pasteDialog.open)pasteDialog.close();await loadImage(blob,'clipboard');}
+const isAppleMobile=/iPad|iPhone|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 $('sourceClipboard').onclick=async()=>{
+ if(isAppleMobile){showPaste('');return;}
  if(!navigator.clipboard?.read){showPaste('直接読み込みに非対応です。');return;}
  try{const items=await navigator.clipboard.read();const types=[];for(const item of items){types.push(...item.types);for(const type of [...item.types].sort((a,b)=>Number(b==='image/png')-Number(a==='image/png'))){if(!type.startsWith('image/'))continue;try{const b=await item.getType(type);if(b.size){await importClipboardImage(b);return;}}catch(e){console.warn('Clipboard image format',type,e);}}}showPaste('直接取得できる画像がありません。取得形式：'+(types.join(', ')||'なし'));}
  catch(e){showPaste('直接読み込みに失敗しました（'+(e.name||'Error')+'）。');}
 };
-$('sourcePaste').onclick=()=>showPaste('下の欄を長押しして「ペースト」を選択してください。');
 document.addEventListener('paste',async e=>{if(!pasteDialog.open)return;e.preventDefault();const d=e.clipboardData;if(!d)return;const files=[...Array.from(d.files||[]),...Array.from(d.items||[]).filter(i=>i.kind==='file').map(i=>i.getAsFile()).filter(Boolean)];const f=files.find(f=>f.type.startsWith('image/')||/\.(png|jpe?g|heic|heif|webp|gif|bmp|tiff?)$/i.test(f.name||''));if(f){await importClipboardImage(f);return;}const html=d.getData('text/html');const img=html?new DOMParser().parseFromString(html,'text/html').querySelector('img'):null;const data=img?.getAttribute('src')||d.getData('text/plain');if(/^data:image\/[a-z0-9.+-]+[;,]/i.test(data||'')){try{const b=await (await fetch(data)).blob();await importClipboardImage(b);return;}catch(e){}}$('pasteReason').textContent='ペーストされたデータから画像を取得できませんでした。形式：'+(Array.from(d.types||[]).join(', ')||'なし')+'。写真選択もお試しください。';});
 $('new2').onclick=()=>{screen('empty');status('');};
 $('theme').value=localStorage.getItem('theme')||'auto';function theme(){document.documentElement.style.colorScheme=$('theme').value==='auto'?'light dark':$('theme').value;localStorage.setItem('theme',$('theme').value)}$('theme').onchange=theme;theme();
