@@ -2,9 +2,19 @@
 const $=id=>document.getElementById(id), src=document.createElement('canvas'), edit=$('edit'), out=$('out'), ctx=edit.getContext('2d');let pts=[],name='photo',base=null,drag=null,custom=1,version=0;
 const status=s=>$('status').textContent=s, dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y), mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2}), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function screen(s){for(const id of ['empty','editing','result'])$(id).hidden=id!==s;}
-$('pick').onclick=$('new1').onclick=()=> $('file').click();$('new2').onclick=()=>{screen('empty');status('');};
+const sourceMenu=$('sourceMenu');
+$('pick').onclick=$('new1').onclick=()=>sourceMenu.showModal();
+$('sourceCancel').onclick=()=>sourceMenu.close();
+$('sourcePhoto').onclick=()=>{sourceMenu.close();$('file').click()};
+$('sourceClipboard').onclick=async()=>{
+ sourceMenu.close();
+ if(!navigator.clipboard?.read){status('クリップボードの画像読み込みに非対応です。写真選択をご利用ください。');return;}
+ try{const items=await navigator.clipboard.read();for(const item of items){const type=item.types.find(t=>t==='image/png')||item.types.find(t=>t.startsWith('image/'));if(type){const b=await item.getType(type);await loadImage(b,'clipboard');return;}}status('クリップボードに画像がありません。画像をコピーしてからお試しください。');}
+ catch(e){status('クリップボードを読み込めません。ペーストの許可を確認してください。');}
+};$('new2').onclick=()=>{screen('empty');status('');};
 $('theme').value=localStorage.getItem('theme')||'auto';function theme(){document.documentElement.style.colorScheme=$('theme').value==='auto'?'light dark':$('theme').value;localStorage.setItem('theme',$('theme').value)}$('theme').onchange=theme;theme();
-$('file').onchange=async()=>{let f=$('file').files[0];$('file').value='';if(!f)return;let u=URL.createObjectURL(f);try{let im=new Image();im.src=u;await im.decode();let scale=Math.min(1,4096/Math.max(im.naturalWidth,im.naturalHeight));src.width=Math.round(im.naturalWidth*scale);src.height=Math.round(im.naturalHeight*scale);src.getContext('2d').drawImage(im,0,0,src.width,src.height);name=f.name.replace(/\.[^.]+$/,'');$('filter').value='original';$('strength').value=100;$('target').value=160;$('strengthValue').textContent=100;$('targetValue').textContent=160;for(const id of thresholdIds){$(id).value=128;$(id+'Value').textContent='128'}screen('editing');pts=fallback();previousFrame=null;$('undoDetect').disabled=true;draw();status('枠を大まかに合わせてください');}catch(e){status('画像を読み込めません。JPEGまたはPNGをお試しください。')}finally{URL.revokeObjectURL(u)}};
+$('file').onchange=async()=>{let f=$('file').files[0];$('file').value='';if(f)await loadImage(f,f.name.replace(/\.[^.]+$/,''));};
+async function loadImage(f,inputName){let u=URL.createObjectURL(f);try{let im=new Image();im.src=u;await im.decode();let scale=Math.min(1,4096/Math.max(im.naturalWidth,im.naturalHeight));src.width=Math.round(im.naturalWidth*scale);src.height=Math.round(im.naturalHeight*scale);src.getContext('2d').drawImage(im,0,0,src.width,src.height);name=inputName;$('filter').value='original';$('strength').value=100;$('target').value=160;$('strengthValue').textContent=100;$('targetValue').textContent=160;for(const id of thresholdIds){$(id).value=128;$(id+'Value').textContent='128'}screen('editing');pts=fallback();previousFrame=null;$('undoDetect').disabled=true;draw();status('枠を大まかに合わせてください');}catch(e){status('画像を読み込めません。JPEGまたはPNGをお試しください。')}finally{URL.revokeObjectURL(u)}}
 function fallback(){let w=src.width,h=src.height;let m=Math.min(w,h)*.03;return [{x:m,y:m},{x:w-m,y:m},{x:w-m,y:h-m},{x:m,y:h-m}]}
 let previousFrame=null;
 // Search straight edges in strips inside the user quadrilateral. Each candidate
