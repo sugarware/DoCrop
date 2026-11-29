@@ -6,12 +6,18 @@ const sourceMenu=$('sourceMenu');
 $('pick').onclick=$('new1').onclick=()=>sourceMenu.showModal();
 $('sourceCancel').onclick=()=>sourceMenu.close();
 $('sourcePhoto').onclick=()=>{sourceMenu.close();$('file').click()};
+const pasteDialog=$('pasteDialog'), pasteArea=$('pasteArea');
+function showPaste(reason){if(sourceMenu.open)sourceMenu.close();$('pasteReason').textContent=reason;pasteArea.textContent='';if(!pasteDialog.open)pasteDialog.showModal();pasteArea.focus();}
+$('pasteCancel').onclick=()=>pasteDialog.close();
+async function importClipboardImage(blob){if(sourceMenu.open)sourceMenu.close();if(pasteDialog.open)pasteDialog.close();await loadImage(blob,'clipboard');}
 $('sourceClipboard').onclick=async()=>{
- sourceMenu.close();
- if(!navigator.clipboard?.read){status('クリップボードの画像読み込みに非対応です。写真選択をご利用ください。');return;}
- try{const items=await navigator.clipboard.read();for(const item of items){const type=item.types.find(t=>t==='image/png')||item.types.find(t=>t.startsWith('image/'));if(type){const b=await item.getType(type);await loadImage(b,'clipboard');return;}}status('クリップボードに画像がありません。画像をコピーしてからお試しください。');}
- catch(e){status('クリップボードを読み込めません。ペーストの許可を確認してください。');}
-};$('new2').onclick=()=>{screen('empty');status('');};
+ if(!navigator.clipboard?.read){showPaste('直接読み込みに非対応です。');return;}
+ try{const items=await navigator.clipboard.read();const types=[];for(const item of items){types.push(...item.types);for(const type of [...item.types].sort((a,b)=>Number(b==='image/png')-Number(a==='image/png'))){if(!type.startsWith('image/'))continue;try{const b=await item.getType(type);if(b.size){await importClipboardImage(b);return;}}catch(e){console.warn('Clipboard image format',type,e);}}}showPaste('直接取得できる画像がありません。取得形式：'+(types.join(', ')||'なし'));}
+ catch(e){showPaste('直接読み込みに失敗しました（'+(e.name||'Error')+'）。');}
+};
+$('sourcePaste').onclick=()=>showPaste('下の欄を長押しして「ペースト」を選択してください。');
+document.addEventListener('paste',async e=>{if(!pasteDialog.open)return;e.preventDefault();const d=e.clipboardData;if(!d)return;const files=[...Array.from(d.files||[]),...Array.from(d.items||[]).filter(i=>i.kind==='file').map(i=>i.getAsFile()).filter(Boolean)];const f=files.find(f=>f.type.startsWith('image/')||/\.(png|jpe?g|heic|heif|webp|gif|bmp|tiff?)$/i.test(f.name||''));if(f){await importClipboardImage(f);return;}const html=d.getData('text/html');const img=html?new DOMParser().parseFromString(html,'text/html').querySelector('img'):null;const data=img?.getAttribute('src')||d.getData('text/plain');if(/^data:image\/[a-z0-9.+-]+[;,]/i.test(data||'')){try{const b=await (await fetch(data)).blob();await importClipboardImage(b);return;}catch(e){}}$('pasteReason').textContent='ペーストされたデータから画像を取得できませんでした。形式：'+(Array.from(d.types||[]).join(', ')||'なし')+'。写真選択もお試しください。';});
+$('new2').onclick=()=>{screen('empty');status('');};
 $('theme').value=localStorage.getItem('theme')||'auto';function theme(){document.documentElement.style.colorScheme=$('theme').value==='auto'?'light dark':$('theme').value;localStorage.setItem('theme',$('theme').value)}$('theme').onchange=theme;theme();
 $('file').onchange=async()=>{let f=$('file').files[0];$('file').value='';if(f)await loadImage(f,f.name.replace(/\.[^.]+$/,''));};
 async function loadImage(f,inputName){let u=URL.createObjectURL(f);try{let im=new Image();im.src=u;await im.decode();let scale=Math.min(1,4096/Math.max(im.naturalWidth,im.naturalHeight));src.width=Math.round(im.naturalWidth*scale);src.height=Math.round(im.naturalHeight*scale);src.getContext('2d').drawImage(im,0,0,src.width,src.height);name=inputName;$('filter').value='original';$('strength').value=100;$('target').value=160;$('strengthValue').textContent=100;$('targetValue').textContent=160;for(const id of thresholdIds){$(id).value=128;$(id+'Value').textContent='128'}screen('editing');pts=fallback();previousFrame=null;$('undoDetect').disabled=true;draw();status('枠を大まかに合わせてください');}catch(e){status('画像を読み込めません。JPEGまたはPNGをお試しください。')}finally{URL.revokeObjectURL(u)}}
