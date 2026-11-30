@@ -1,5 +1,5 @@
-const C='docrop-1.12';
-const ASSETS=['./','./index.html','./app.js?v=1.12','./app.js','./manifest.json','./icon.png','./icon.png?v=1.12'];
+const C='docrop-1.13';
+const ASSETS=['./','./index.html','./app.js?v=1.13','./app.js','./manifest.json','./icon.png','./icon.png?v=1.13'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(ASSETS.map(url=>new Request(url,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>(k.startsWith('doccrop-')||k.startsWith('docrop-'))&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
