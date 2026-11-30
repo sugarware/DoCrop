@@ -90,3 +90,14 @@ $('crop').onclick=()=>{status('処理中…');setTimeout(()=>{try{warp();screen(
 document.addEventListener('contextmenu', e => {
   if (!(e.target instanceof Element) || !e.target.closest('#pasteArea')) e.preventDefault();
 });
+
+// Fine adjustment uses the same input event as dragging a slider.
+for(const button of document.querySelectorAll('button[data-range]')){
+ button.addEventListener('click',()=>{
+  const input=$(button.dataset.range);
+  const next=clamp(Number(input.value)+Number(button.dataset.delta),Number(input.min),Number(input.max));
+  if(next===Number(input.value))return;
+  input.value=String(next);
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+ });
+}
